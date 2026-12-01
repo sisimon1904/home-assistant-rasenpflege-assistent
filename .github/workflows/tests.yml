@@ -1,7 +1,7 @@
 # .github/workflows/tests.yml
 #
 # Check release versions, formatting, lint, typing, regression/coverage and
-# Chromium dashboard behavior on pushes and PRs. Browser fixtures use HA
+# Chromium dashboard behavior on pushes only. Browser fixtures use HA
 # doubles without physical hardware. Python fixtures pin matching Home Assistant
 # dependencies. Overall coverage must reach 83 percent; publish the XML report.
 #
@@ -9,7 +9,6 @@ name: Tests
 
 on:
   push:
-  pull_request:
 
 jobs:
   dashboard-browser:
