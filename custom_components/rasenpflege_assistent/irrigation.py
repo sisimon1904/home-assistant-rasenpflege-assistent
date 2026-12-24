@@ -72,7 +72,6 @@ from .const import (
 if TYPE_CHECKING:
     from .coordinator import LawnCoordinator
 
-from .calculations import soil_profile
 from .everyday import cycle_guidance
 from .explanations import reason_text
 from .inputs import MeterObservation, meter_observation
@@ -86,6 +85,7 @@ from .planning import (
     schedule_allowed,
 )
 from .review import irrigation_balance
+from .soil_model import soil_profile
 
 _LOGGER = logging.getLogger(__name__)
 

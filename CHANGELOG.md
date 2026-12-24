@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.22.0
+
+### Seasonal Growth and Reliable Care Recommendations
+
+#### Fixed
+- Prevent mild winter periods from being classified as sustained active growth. Evaluate dated temperature history, frost and seasonal conditions before recommending spring growth.
+- Show the temperature actually used for growth decisions and explain incomplete temperature history.
+- Block irrigation recommendations during frost or when required temperature evidence is unavailable. Preserve independent controller safety checks.
+- Exclude stale, duplicate and conflicting daily forecasts from coverage and care calculations.
+- Apply temperature and growth safeguards to fertilizer recommendations.
+
+#### Changed
+- Separate seasonal growth assessment from Home Assistant coordination and document model inputs, outputs and failure behavior.
+- Select affected regression tests on pushes, including imported consumers. Run the full suite for version changes and report the active test and progress in CI.
+- Preserve existing entity IDs, settings and stored records.
+
+#### Validation
+- Run the Python regression suite, browser tests, type checks, formatting and Home Assistant/HACS validation for the version commit. Physical irrigation hardware requires a separate installation check.
+
 ## 3.21.5
 
 ### Fixed

@@ -27,6 +27,18 @@ def prepare(hass, freezer, **options):
     freezer.move_to(NOW)
     item = _coordinator(hass, **options)
     item.state.daily_temperature_history = [20] * 7
+    # Supply the dated evidence required by the current growth model so
+    # these tests continue to isolate frost recovery and wetness.
+    source = options.get("temperature_entity", "weather.openweathermap")
+    item.state.growth_daily_history = [
+        {
+            "date": (NOW.date() - timedelta(days=offset)).isoformat(),
+            "mean": 20,
+            "minimum": 12,
+            "source": source,
+        }
+        for offset in range(1, 8)
+    ]
     item.state.soil_water_mm = 30
     item.state.last_mowing = "2026-07-01"
     item._async_forecast = AsyncMock(return_value=[])

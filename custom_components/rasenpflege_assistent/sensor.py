@@ -265,6 +265,11 @@ SENSORS: tuple[LawnSensorDescription, ...] = (
             ATTR_GROWTH_TEMPERATURE: data.growth_temperature_7d,
             ATTR_CURRENT_TEMPERATURE: data.current_temperature,
             ATTR_TEMPERATURE_SOURCE: data.temperature_source,
+            "growth_temperature_used": data.growth_temperature_used,
+            "growth_temperature_source": data.growth_temperature_source,
+            "growth_history_days": data.growth_history_days,
+            "growth_reason": data.growth_reason,
+            "growth_season": data.growth_season,
         },
     ),
     LawnSensorDescription(

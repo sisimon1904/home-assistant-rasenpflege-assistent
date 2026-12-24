@@ -74,6 +74,11 @@ class LawnData:
     last_robot_session_active_seconds: float | None = None
     mowing_record_source: str | None = None
     growth_temperature_7d: float | None = None
+    growth_temperature_used: float | None = None
+    growth_temperature_source: str = "unavailable"
+    growth_history_days: int = 0
+    growth_reason: str = "unavailable"
+    growth_season: str = "winter"
     # Separate modeled root-zone storage from direct sensor observations. A
     # percentage is relative to model capacity, while water depths use mm.
     soil_moisture_percent: float = 70.0
@@ -172,6 +177,10 @@ class RuntimeState:
     mowing_advice_history: list[dict[str, Any]] = field(default_factory=list)
     current_day_evapotranspiration_mm: float = 0.0
     daily_temperature_history: list[float] = field(default_factory=list)
+    # Dated observations are separate from legacy means, whose dates and
+    # provenance cannot be reconstructed reliably during migration.
+    growth_daily_history: list[dict[str, Any]] = field(default_factory=list)
+    temperature_sample_source: str | None = None
     mower_started_year: int | None = None
     configured_initial_soil_moisture: float = 70.0
     precipitation_last_value: float | None = None
@@ -267,6 +276,8 @@ class RuntimeState:
                 self.current_day_evapotranspiration_mm
             ),
             "daily_temperature_history": self.daily_temperature_history,
+            "growth_daily_history": self.growth_daily_history[-14:],
+            "temperature_sample_source": self.temperature_sample_source,
             "mower_started_year": self.mower_started_year,
             "configured_initial_soil_moisture": self.configured_initial_soil_moisture,
             "precipitation_last_value": self.precipitation_last_value,

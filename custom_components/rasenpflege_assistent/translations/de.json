@@ -1359,6 +1359,51 @@
           "heat_drought_stress": "Hitze- oder Trockenstress (Wachstum pausiert)"
         },
         "state_attributes": {
+          "growth_temperature_used": {
+            "name": "Verwendete Wachstumstemperatur"
+          },
+          "growth_temperature_source": {
+            "name": "Quelle der Wachstumstemperatur",
+            "state": {
+              "soil": "Bodentemperatur",
+              "outdoor_history": "Außentemperaturhistorie",
+              "outdoor_current": "Aktuelle Außentemperatur",
+              "unavailable": "Nicht verfügbar"
+            }
+          },
+          "growth_history_days": {
+            "name": "Gültige Temperaturtage"
+          },
+          "growth_reason": {
+            "name": "Grund der Wachstumseinstufung",
+            "state": {
+              "outdoor_temperature_unavailable": "Außentemperatur nicht verfügbar",
+              "frost": "Frost erkannt",
+              "winter_cold": "Kalte Winterbedingungen",
+              "cold_temperature": "Niedrige Temperatur",
+              "late_winter_awakening": "Erstes Erwachen bei anhaltender Wärme im Spätwinter",
+              "winter_slow_growth": "Langsames Wachstum bei mildem Winterwetter",
+              "autumn_cooling": "Herbstliche Abkühlung",
+              "dry_soil": "Trockener Boden",
+              "spring_gts_incomplete": "Unvollständige GTS-Historie",
+              "spring_gts_below_threshold": "GTS unter der Frühjahrsschwelle",
+              "spring_sustained_growth": "Nachhaltiges Frühjahrswachstum",
+              "sustained_warmth": "Anhaltende Wärme",
+              "spring_warmth_not_sustained": "Frühjahrswärme noch nicht anhaltend",
+              "recent_frost": "Kürzlich Frost",
+              "warmth_not_sustained": "Wärme noch nicht anhaltend",
+              "unavailable": "Nicht verfügbar"
+            }
+          },
+          "growth_season": {
+            "name": "Jahreszeit der Wachstumsbewertung",
+            "state": {
+              "winter": "Winter",
+              "spring": "Frühling",
+              "summer": "Sommer",
+              "autumn": "Herbst"
+            }
+          },
           "current_temperature": {
             "name": "Aktuelle Temperatur"
           },

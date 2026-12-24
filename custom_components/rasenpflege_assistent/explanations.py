@@ -298,6 +298,10 @@ _RELEASE_EXPLANATIONS = {
         "Außerhalb der Bewässerungssaison.",
         "Outside the watering season.",
     ),
+    "gts_incomplete": (
+        "Die GTS-Historie ist unvollständig. Frühjahrsdüngung zurückstellen.",
+        "GTS history is incomplete. Defer spring fertilizing.",
+    ),
     "gts_below_200": (
         "Grünlandtemperatursumme noch unter 200.",
         "Grassland temperature sum is below 200.",

@@ -1359,6 +1359,51 @@
           "heat_drought_stress": "Heat or drought stress (growth paused)"
         },
         "state_attributes": {
+          "growth_temperature_used": {
+            "name": "Temperature used for growth"
+          },
+          "growth_temperature_source": {
+            "name": "Growth temperature source",
+            "state": {
+              "soil": "Soil temperature",
+              "outdoor_history": "Outdoor temperature history",
+              "outdoor_current": "Current outdoor temperature",
+              "unavailable": "Unavailable"
+            }
+          },
+          "growth_history_days": {
+            "name": "Valid temperature days"
+          },
+          "growth_reason": {
+            "name": "Growth assessment reason",
+            "state": {
+              "outdoor_temperature_unavailable": "Outdoor temperature unavailable",
+              "frost": "Frost detected",
+              "winter_cold": "Cold winter conditions",
+              "cold_temperature": "Low temperature",
+              "late_winter_awakening": "Early awakening during sustained late-winter warmth",
+              "winter_slow_growth": "Slow growth under mild winter conditions",
+              "autumn_cooling": "Autumn cooling",
+              "dry_soil": "Dry soil",
+              "spring_gts_incomplete": "Incomplete GTS history",
+              "spring_gts_below_threshold": "GTS below spring threshold",
+              "spring_sustained_growth": "Sustained spring growth",
+              "sustained_warmth": "Sustained warmth",
+              "spring_warmth_not_sustained": "Spring warmth not yet sustained",
+              "recent_frost": "Recent frost",
+              "warmth_not_sustained": "Warmth not yet sustained",
+              "unavailable": "Unavailable"
+            }
+          },
+          "growth_season": {
+            "name": "Growth assessment season",
+            "state": {
+              "winter": "Winter",
+              "spring": "Spring",
+              "summer": "Summer",
+              "autumn": "Autumn"
+            }
+          },
           "current_temperature": {
             "name": "Current temperature"
           },

@@ -18,7 +18,13 @@ Alle Python-Dateien besitzen einen englischen Modulheader mit Dateipfad, Zweck u
 | `frontend/panel.js` | Sieben responsive Webansichten, sichere Textausgabe, Anfragezuordnung und lokale Ansichtseinstellungen. |
 | `notifications.py` | Optionale lokale HA-Hinweise mit getrennten, dauerhaft gespeicherten Einstellungen und Zeitabständen. |
 | `coordinator.py` | Messwertnormalisierung, Vorhersagecache, Bodenmodell und Pflege-Transaktionen. |
-| `calculations.py` | Reine Berechnungen für Wachstum, Verdunstung, Wasserbilanz und Empfehlungen. |
+| `growth.py` | Saisonale Wachstumsentscheidung anhand datierter Tageswerte und aktueller Temperatur. |
+| `calculations.py` | Kompatible Exporte der bisherigen Berechnungs-API. |
+| `weather.py` | Prognosezeitstempel, Niederschlag und Wetterfenster. |
+| `soil_model.py` | Bodenprofile, Verdunstung und Wasserbilanz. |
+| `watering.py` | Bewässerungsempfehlung mit saisonalen und temperaturbezogenen Grenzen. |
+| `mowing_rules.py` | Mähstatus und Intervalle für manuelle und robotische Pflege. |
+| `care_rules.py` | Düngeempfehlungen, Gesamtstatus und nächste Pflegeaktion. |
 | `planning.py` | Lokale Zeitfenster, Sommerzeit, Verbrauchsperioden und Tageszuordnung. |
 | `irrigation.py` | Ventilbesitz, Start/Pause/Fortsetzung/Stopp, Sicherheitsprüfungen und Abrechnung. |
 | `storage.py` | Speichern und anschließendes Bestätigen der gespeicherten Momentaufnahme. |
@@ -35,6 +41,10 @@ Alle Python-Dateien besitzen einen englischen Modulheader mit Dateipfad, Zweck u
 | `diagnostics.py` | JSON-kompatible Diagnose für genau einen Konfigurationseintrag. |
 
 Die Python-Tests tragen ebenfalls Dateiheader. YAML-Header erläutern die Aktionsdefinitionen, Dashboard-Vorlagen und GitHub-Workflows. Die vorhandenen Beispielentitäten müssen weiterhin an die eigene HA-Installation angepasst werden.
+
+Die [Modellverträge](model-contracts.md) beschreiben Eingaben, Einheiten,
+Ergebnisse und Fehlerfälle. Die [CI- und Abnahmeregeln](development-plan-3.22.md#ci)
+erläutern die Auswahl der betroffenen Prüfungen.
 
 ## JSON-Dateien
 

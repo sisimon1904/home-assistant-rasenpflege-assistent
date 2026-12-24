@@ -1,17 +1,39 @@
-# .github/workflows/tests.yml
-#
-# Check release versions, formatting, lint, typing, regression/coverage and
-# Chromium dashboard behavior on pushes only. Browser fixtures use HA
-# doubles without physical hardware. Python fixtures pin matching Home Assistant
-# dependencies. Overall coverage must reach 83 percent; publish the XML report.
-#
+# Select affected tests on pushes. Releases, workflow changes and unknown
+# production modules run the full regression and browser suites.
 name: Tests
 
 on:
   push:
+    branches: ["**"]
+
+permissions:
+  contents: read
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      full: ${{ steps.plan.outputs.full }}
+      browser: ${{ steps.plan.outputs.browser }}
+      tests: ${{ steps.plan.outputs.tests }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Select affected suites
+        id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: python scripts/ci_plan.py --before="$BEFORE" --after="$AFTER" --message="$MESSAGE"
+
   dashboard-browser:
+    needs: plan
+    if: needs.plan.outputs.browser == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,31 +45,52 @@ jobs:
       - run: npm ci --prefix tests/browser
       - run: tests/browser/node_modules/.bin/playwright install --with-deps chromium
       - run: npm test --prefix tests/browser
+
   pytest:
+    needs: plan
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
-      # Fail early on partial version bumps before installing large HA packages.
       - name: Validate release version consistency
         run: python scripts/check_release_versions.py
-      # The fixture package pins its own exact HA/SQLAlchemy versions.
-      # Install the tested fixture set unchanged; never override its pins.
       - name: Install pinned Home Assistant test fixtures
-        run: python -m pip install pytest ruff==0.16.10 mypy==2.4.0 pytest-cov pytest-homeassistant-custom-component==0.13.367
-      - name: Show actual Home Assistant test version
+        if: needs.plan.outputs.full == 'true' || needs.plan.outputs.tests != ''
+        # HA imports recover_adapter from habluetooth. The newer 10.x API
+        # removed it while the pinned HA fixture still imports it.
+        run: >-
+          python -m pip install pytest ruff==0.16.10 mypy==2.4.0 pytest-cov
+          pytest-homeassistant-custom-component==0.13.367 habluetooth==9.0.0
+      - name: Check dependencies and show versions
+        if: needs.plan.outputs.full == 'true' || needs.plan.outputs.tests != ''
         run: |
+          python -m pip check
           python -c "from importlib.metadata import version; print('HA:', version('homeassistant')); print('Fixtures:', version('pytest-homeassistant-custom-component')); print('SQLAlchemy:', version('SQLAlchemy'))"
-      - run: python -m pip check
-      - run: python -m ruff format --check custom_components tests scripts
-      - run: python -m ruff check custom_components tests scripts
-      - run: python -m mypy
-      - run: python -m pytest -q --cov=custom_components.rasenpflege_assistent --cov-branch --cov-report=term-missing --cov-report=xml:coverage.xml --cov-fail-under=83
-
+      - name: Format, lint and type check
+        if: needs.plan.outputs.full == 'true' || needs.plan.outputs.tests != ''
+        run: |
+          python -m ruff format --check custom_components tests scripts
+          python -m ruff check custom_components tests scripts
+          python -m mypy
+      - name: Run selected regression tests
+        if: needs.plan.outputs.full != 'true' && needs.plan.outputs.tests != ''
+        env:
+          TESTS: ${{ needs.plan.outputs.tests }}
+        shell: bash
+        run: |
+          read -r -a selected <<< "$TESTS"
+          python -m pytest -q -s -p scripts.ci_pytest_progress "${selected[@]}"
+      - name: Run full regression and coverage
+        if: needs.plan.outputs.full == 'true'
+        run: >-
+          python -m pytest -q -s -p scripts.ci_pytest_progress
+          --cov=custom_components.rasenpflege_assistent --cov-branch
+          --cov-report=term-missing --cov-report=xml:coverage.xml --cov-fail-under=83
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && needs.plan.outputs.full == 'true'
         with:
           name: coverage
           path: coverage.xml
+          if-no-files-found: warn

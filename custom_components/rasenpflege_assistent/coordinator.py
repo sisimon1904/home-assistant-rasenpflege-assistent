@@ -20,7 +20,6 @@ import math
 from collections.abc import Awaitable, Callable
 from copy import deepcopy
 from datetime import date, datetime, timedelta
-from statistics import fmean
 from typing import TYPE_CHECKING, Any, TypeGuard
 from uuid import uuid4
 
@@ -45,24 +44,11 @@ from homeassistant.util.unit_conversion import (
     TemperatureConverter,
 )
 
-from .calculations import (
-    assess_soil_confidence,
+from .care_rules import (
     days_since,
     fertilizing_recommendation,
-    grassland_temperature_increment,
-    growth_state,
-    hargreaves_evapotranspiration,
-    interval_evapotranspiration,
     lawn_status,
-    mower_recommendation,
     next_lawn_action,
-    penman_monteith_evapotranspiration,
-    precipitation_rate_amounts,
-    recommended_watering_window,
-    soil_capacity,
-    soil_profile,
-    update_soil_water_balance,
-    watering_recommendation,
 )
 from .const import (
     CONF_AREA,
@@ -127,6 +113,7 @@ from .const import (
 from .diagnostic_types import ModelConfidence, SoilTrace, SoilUpdate
 from .everyday import care_priorities, sensor_review, weekly_comparison
 from .explanations import reason_text
+from .growth import evaluate_growth, grassland_temperature_increment
 from .guidance import (
     duration_context,
     duration_suggestion,
@@ -147,9 +134,21 @@ from .insights import (
 )
 from .models import LawnData, RuntimeState
 from .mowing_plan import MowingWindow, mowing_window
+from .mowing_rules import mower_recommendation
 from .outlook import care_outlook
 from .review import program_context, remember_advice, restore_advice, review_advice
+from .soil_model import (
+    assess_soil_confidence,
+    hargreaves_evapotranspiration,
+    interval_evapotranspiration,
+    penman_monteith_evapotranspiration,
+    soil_capacity,
+    soil_profile,
+    update_soil_water_balance,
+)
 from .storage import VerifiedStore as Store
+from .watering import watering_recommendation
+from .weather import precipitation_rate_amounts, recommended_watering_window
 
 if TYPE_CHECKING:
     from .irrigation import IrrigationController
@@ -315,6 +314,12 @@ class LawnCoordinator(DataUpdateCoordinator[LawnData]):
                     float(value)
                     for value in stored.get("daily_temperature_history", [])[-14:]
                 ],
+                growth_daily_history=[
+                    row
+                    for row in stored.get("growth_daily_history", [])[-14:]
+                    if isinstance(row, dict)
+                ],
+                temperature_sample_source=stored.get("temperature_sample_source"),
                 mower_started_year=stored.get("mower_started_year"),
                 configured_initial_soil_moisture=float(
                     stored.get("configured_initial_soil_moisture", initial_moisture)
@@ -392,6 +397,8 @@ class LawnCoordinator(DataUpdateCoordinator[LawnData]):
                 self.state.sample_date = today.isoformat()
                 self.state.temperature_sum = 0.0
                 self.state.temperature_samples = 0
+                self.state.temperature_sample_source = None
+                self.state.growth_daily_history.clear()
                 self.state.temperature_min = None
                 self.state.temperature_max = None
                 self.state.daily_rain_mm = 0.0
@@ -2030,7 +2037,26 @@ class LawnCoordinator(DataUpdateCoordinator[LawnData]):
             self.state.missing_temperature_days += 1
             return
         mean = self.state.temperature_sum / self.state.temperature_samples
+        # A partial day or mixed source cannot establish a reliable daily
+        # mean for GTS. Keep the gap visible until a manual baseline is set.
+        if (
+            self.state.temperature_samples < 24
+            or not self.state.temperature_sample_source
+            or self.state.temperature_sample_source == "mixed"
+            or not math.isfinite(mean)
+        ):
+            self.state.missing_temperature_days += 1
+            return
         self.state.gts += grassland_temperature_increment(previous_day, mean)
+        self.state.growth_daily_history.append(
+            {
+                "date": previous_day.isoformat(),
+                "mean": round(mean, 2),
+                "minimum": self.state.temperature_min,
+                "source": self.state.temperature_sample_source,
+            }
+        )
+        self.state.growth_daily_history = self.state.growth_daily_history[-14:]
         self.state.daily_temperature_history.append(round(mean, 2))
         self.state.daily_temperature_history = self.state.daily_temperature_history[
             -14:
@@ -2297,7 +2323,9 @@ class LawnCoordinator(DataUpdateCoordinator[LawnData]):
             "capacity_mm": capacity,
         }
 
-    def _roll_day_and_sample(self, today: date, temperature: float | None) -> None:
+    def _roll_day_and_sample(
+        self, today: date, temperature: float | None, source: str = "outdoor"
+    ) -> None:
         """Finalize a completed day, reset a new year and add one sample.
 
         Day boundaries follow the HA local timezone. Finish past samples and
@@ -2316,6 +2344,7 @@ class LawnCoordinator(DataUpdateCoordinator[LawnData]):
                 self.state.daily_temperature_history.clear()
             self.state.sample_date = today.isoformat()
             self.state.temperature_sample_at = None
+            self.state.temperature_sample_source = None
             self.state.temperature_sum = 0.0
             self.state.temperature_samples = 0
             self.state.temperature_min = None
@@ -2341,6 +2370,10 @@ class LawnCoordinator(DataUpdateCoordinator[LawnData]):
             last_sample = dt_util.parse_datetime(self.state.temperature_sample_at or "")
             if last_sample is not None and now - last_sample < UPDATE_INTERVAL:
                 return
+            if self.state.temperature_samples == 0:
+                self.state.temperature_sample_source = source
+            elif self.state.temperature_sample_source != source:
+                self.state.temperature_sample_source = "mixed"
             self.state.temperature_sample_at = now.isoformat()
             self.state.temperature_sum += temperature
             self.state.temperature_samples += 1
@@ -2513,7 +2546,7 @@ class LawnCoordinator(DataUpdateCoordinator[LawnData]):
         weather_input_age_minutes = (
             max(weather_input_ages) if weather_input_ages else None
         )
-        self._roll_day_and_sample(today, temperature)
+        self._roll_day_and_sample(today, temperature, temperature_source)
         (
             precipitation_source,
             precipitation_increment,
@@ -2623,19 +2656,20 @@ class LawnCoordinator(DataUpdateCoordinator[LawnData]):
             )
         soil_water = max(0.0, min(capacity, float(self.state.soil_water_mm or 0.0)))
         soil_moisture = round(soil_water / capacity * 100, 1)
-        history = self.state.daily_temperature_history[-7:]
-        growth_temperature = round(fmean(history), 1) if history else temperature
-        effective_growth_temperature = (
-            soil_temperature if soil_temperature is not None else growth_temperature
-        )
-        growth = growth_state(
+        growth_evaluation = evaluate_growth(
             today=today,
             gts=self.state.gts,
-            growth_temperature=effective_growth_temperature,
+            gts_complete=self.state.missing_temperature_days == 0,
+            air_temperature=temperature,
+            soil_temperature=soil_temperature,
             soil_moisture_percent=soil_moisture,
             mower_started_year=self.state.mower_started_year,
             previous_state=self.state.last_growth_state,
+            daily_history=self.state.growth_daily_history,
+            air_source=temperature_source,
         )
+        growth = growth_evaluation["status"]
+        growth_temperature = growth_evaluation["outdoor_mean_7d"]
         self.state.last_growth_state = growth
         mower = mower_recommendation(
             growth=growth,
@@ -2675,6 +2709,7 @@ class LawnCoordinator(DataUpdateCoordinator[LawnData]):
             sun_exposure=settings.get(CONF_SUN_EXPOSURE, DEFAULT_SUN_EXPOSURE),
             soil_type=settings.get(CONF_SOIL_TYPE, DEFAULT_SOIL_TYPE),
             current_temperature=temperature,
+            soil_temperature=soil_temperature,
             forecast=usable_forecast,
             hourly_forecast=usable_hourly_forecast,
             last_watering=last_watering,
@@ -2708,6 +2743,10 @@ class LawnCoordinator(DataUpdateCoordinator[LawnData]):
             area_m2=area,
             lawn_type=settings.get(CONF_LAWN_TYPE, DEFAULT_LAWN_TYPE),
             last_fertilizing=last_fertilizing,
+            growth=growth,
+            gts_complete=self.state.missing_temperature_days == 0,
+            current_temperature=temperature,
+            soil_temperature=soil_temperature,
         )
         watering_attention = watering["status"] in {
             "water_now",
@@ -2757,7 +2796,7 @@ class LawnCoordinator(DataUpdateCoordinator[LawnData]):
             data_warnings.append("soil_temperature_sensor_unavailable")
         if self.state.daily_rain_unknown:
             data_warnings.append("observed_precipitation_unavailable")
-        if len(history) < 7:
+        if growth_evaluation["history_days"] < 7:
             data_warnings.append("temperature_history_incomplete")
         if self.state.last_soil_model_gap_hours > 0:
             data_warnings.append("soil_model_time_gap")
@@ -2861,6 +2900,11 @@ class LawnCoordinator(DataUpdateCoordinator[LawnData]):
             last_robot_session_active_seconds=self.state.last_robot_session_active_seconds,
             mowing_record_source=self.state.last_mowing_source,
             growth_temperature_7d=growth_temperature,
+            growth_temperature_used=growth_evaluation["temperature"],
+            growth_temperature_source=growth_evaluation["source"],
+            growth_history_days=growth_evaluation["history_days"],
+            growth_reason=growth_evaluation["reason"],
+            growth_season=growth_evaluation["season"],
             soil_moisture_percent=soil_moisture,
             measured_soil_moisture_percent=measured_soil_moisture,
             soil_moisture_source=soil_moisture_source,
@@ -2902,7 +2946,7 @@ class LawnCoordinator(DataUpdateCoordinator[LawnData]):
             forecast_age_minutes=forecast_age_minutes,
             forecast_coverage_hours=watering["forecast_coverage_hours"],
             forecast_stale=forecast_stale,
-            temperature_history_days=len(history),
+            temperature_history_days=growth_evaluation["history_days"],
             last_calculation_at=now.isoformat(),
             last_soil_update_at=self.state.last_soil_update_at,
             soil_model_gap_hours=self.state.last_soil_model_gap_hours,
