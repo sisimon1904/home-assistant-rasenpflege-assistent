@@ -18,6 +18,8 @@ Alle Python-Dateien besitzen einen englischen Modulheader mit Dateipfad, Zweck u
 | `frontend/panel.js` | Sieben responsive Webansichten, sichere Textausgabe, Anfragezuordnung und lokale Ansichtseinstellungen. |
 | `notifications.py` | Optionale lokale HA-Hinweise mit getrennten, dauerhaft gespeicherten Einstellungen und Zeitabständen. |
 | `coordinator.py` | Messwertnormalisierung, Vorhersagecache, Bodenmodell und Pflege-Transaktionen. |
+| `coordinator_diagnostics.py` | Lesende Eingangs-, Modell- und Berechnungsdiagnosen ohne Geräteaktionen. |
+| `irrigation_diagnostics.py` | Lesende Ansichten von Sitzungsbudget, Zeitplanung und Sicherheitsbedingungen. |
 | `growth.py` | Saisonale Wachstumsentscheidung anhand datierter Tageswerte und aktueller Temperatur. |
 | `calculations.py` | Kompatible Exporte der bisherigen Berechnungs-API. |
 | `weather.py` | Prognosezeitstempel, Niederschlag und Wetterfenster. |

@@ -882,6 +882,38 @@ for _code, _texts in _RELEASE_316_EXPLANATIONS.items():
 
 
 _FERTILIZING_STATUS_EXPLANATIONS = {
+    "postpone_fertilizing_frost": (
+        "Düngung wegen Frost verschieben",
+        "Postpone fertilizing because of frost",
+    ),
+    "postpone_fertilizing_heat": (
+        "Düngung wegen Hitze verschieben",
+        "Postpone fertilizing because of heat",
+    ),
+    "postpone_fertilizing_wet": (
+        "Düngung bei sehr hohem Bodenwasservorrat verschieben",
+        "Postpone fertilizing while modeled soil water is very high",
+    ),
+    "water_before_fertilizing": (
+        "Vor dem Düngen Bodenfeuchte prüfen",
+        "Check soil moisture before fertilizing",
+    ),
+    "fertilizing_data_unavailable": (
+        "Düngung wegen fehlender oder ungültiger Daten verschieben",
+        "Postpone fertilizing because required data is missing or invalid",
+    ),
+    "fertilizing_high_soil_water": (
+        "Pflanzenverfügbares Modellwasser nahe Kapazität. Düngung vorsorglich verschieben. Staunässe ist damit nicht nachgewiesen.",
+        "Modeled plant-available water is near capacity. Defer fertilizing as a precaution. Waterlogging is unconfirmed.",
+    ),
+    "postpone_fertilizing_above_28c": (
+        "Bei mindestens 28 °C Düngung verschieben.",
+        "Postpone fertilizing at 28 °C or above.",
+    ),
+    "avoid_fertilizing_dry_lawn": (
+        "Bei niedrigem modelliertem Wasservorrat vor dem Düngen Bodenfeuchte prüfen.",
+        "Check soil moisture before fertilizing when modeled water is low.",
+    ),
     "fertilizing_not_due": ("Keine Düngung fällig", "No fertilizing due"),
     "wait_for_growth": ("Auf Wachstumsbeginn warten", "Wait for growth to begin"),
     "spring_fertilizing_recommended": (

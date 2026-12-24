@@ -18,6 +18,28 @@ maßgebliche Quelle für konkrete Grenzwerte.
 | `coordinator.py` | HA-Entitäten, zwischengespeicherte Prognosen und persistierter Zustand | Normalisiert Eingaben, aktualisiert Modelle und veröffentlicht Entitäten. Die tatsächlich zur Wachstumsentscheidung verwendete Quelle wird gesondert angezeigt. |
 | `storage.py` | Serialisierte Zustandsmomentaufnahme | Bestätigt gespeicherte Daten durch erneutes Lesen. Fehler bleiben für die aufrufende Transaktion sichtbar. |
 
+## Wasser- und Düngeverträge
+
+Der saisonale Pflanzenkoeffizient berücksichtigt Monat, Temperatur und
+Exposition. Die geschätzte tägliche Verdunstung wird zu 85 % dem Tageslicht
+und zu 15 % der Nacht zugeordnet. Lokaler Sonnenmittag ist eine Näherung.
+Zeitintervalle werden über Mitternacht und Zeitumstellungen integriert.
+Bei längeren Datenunterbrechungen ist die zeitliche Verteilung eines kumulierten
+Regenzuwachses unbekannt. Die begrenzte Bilanzintegration kann dadurch den
+Abfluss überschätzen. Die Datenlücke bleibt in der Diagnose ausgewiesen.
+Kalibrierungen verwenden denselben gespeicherten Sensorzeitpunkt nach einem
+Neustart nicht erneut.
+
+Eine fällige Düngung wird bei Frost, mindestens 28 °C Lufttemperatur,
+unter 35 % oder ab 95 % modelliertem pflanzenverfügbarem Bodenwasser
+zurückgestellt. Hohe Modellwerte beweisen keine Staunässe. Fehlende
+erforderliche Eingaben verhindern eine Empfehlung. Die zusätzliche
+Bewässerungsprüfung berücksichtigt Regen und den aktuellen Wasserbedarf.
+
+Lesende Diagnosen liefern Erklärungen und Schätzungen. Ausschließlich
+der Bewässerungscontroller darf Sitzungen verändern oder das eigene
+Ventil schalten.
+
 ## Wachstum und Saison
 
 Die saisonale Bewertung gilt für gemäßigte Rasenstandorte. Ein kurzer milder

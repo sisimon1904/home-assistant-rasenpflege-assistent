@@ -42,3 +42,18 @@ Der Pytest-Fortschritt zeigt nach der Sammlung die Testzahl, Fortschritt und
 den aktuellen Testnamen. Bei längeren Wartezeiten erscheint ein Lebenszeichen
 im Minutenabstand. Die Coverage-Grenze gilt für die vollständige Prüfung.
 Vor einer Versionsfreigabe sind die Ergebnisse des Versionscommits zu prüfen.
+
+## Umsetzung in 3.22.1
+
+| Paket | Stand und Nachweis |
+| --- | --- |
+| R01–R06 | Bestehende saisonale Bewertung und Wetter-/Frostverträge bleiben durch die vollständige Regression abgedeckt. |
+| R07 | Saisonkoeffizient zentralisiert. Tageslicht- und Nachtanteile über Zeitgrenzen integriert. `test_soil_contracts.py` prüft Saison, Zeitumstellung und wiederhergestellte Kalibrierung. |
+| R08 | Düngeentscheidung berücksichtigt Frost, Hitze, modellierte Trockenheit und hohe Bodenfeuchte sowie fehlende Eingaben. `test_care_safety_contracts.py` prüft Grenzwerte und Zeitfenster. |
+| R09 | Lesende Coordinator- und Bewässerungsdiagnosen in eigene Module ausgelagert. Zustandswechsel und Ventilsteuerung bleiben in ihren bisherigen Zuständigkeiten. |
+| R10 | Modellverträge und Quelldokumentation ergänzt. `test_diagnostics_contracts.py` prüft Schnittstellengleichheit und ausbleibende Schreib-/Geräteaktionen. |
+| R11 | CI-Zuordnungen und Regression für die neuen Module ergänzt. Versionsabnahme erfolgt anhand der Prüfungen des Versionscommits. |
+| R12 | Webdiagnose zeigt verwendete Wachstumstemperatur, Quelle, Historientage, Saison und Grund. Browserprüfung für Deutsch und Englisch ergänzt. |
+
+Eine physische Bewässerungsprüfung bleibt für die jeweilige Installation
+gesondert erforderlich. Modellwerte ersetzen keine Bodenmessung.

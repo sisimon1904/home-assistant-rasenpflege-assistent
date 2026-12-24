@@ -8,7 +8,7 @@ Pure calculations do not call Home Assistant services or control devices.
 from __future__ import annotations
 
 import math
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 
 from .diagnostic_types import ModelConfidence, SoilBalance
 
@@ -225,30 +225,76 @@ def penman_monteith_evapotranspiration(
     return round(max(0.0, numerator / denominator), 2) if denominator else 0.0
 
 
+def soil_crop_coefficient(
+    *, day: date, temperature: float | None, sun_exposure: str
+) -> float:
+    """Return the existing seasonal lawn coefficient, adjusted for exposure.
+
+    These are model assumptions, not site-calibrated crop measurements.
+    When temperature is unavailable, the calendar supplies the seasonal
+    estimate. The caller must retain the weather-quality warning.
+    """
+    growing_season = 3 <= day.month <= 10 and (temperature is None or temperature >= 5)
+    base = 0.8 if growing_season else 0.35
+    exposure = {"sunny": 1.1, "partial_shade": 1.0, "shade": 0.8}
+    return base * exposure.get(sun_exposure, 1.0)
+
+
 def interval_evapotranspiration(
     *, daily_et_mm: float, end: datetime, interval_hours: float, latitude: float
 ) -> float:
     """Distribute daily ET with most loss occurring during daylight.
 
     Assign 85 percent of estimated daily loss to daylight and 15 percent
-    to night, using the interval midpoint and estimated day length. This
-    local model approximation is not a measured hourly ET series.
+    to night. Integrate across day/night and local midnight boundaries.
+    Clock noon approximates solar noon because longitude is unavailable.
+    Elapsed durations use UTC for timezone-aware timestamps, including
+    daylight-saving changes. The supplied daily ET is held constant over
+    the interval; callers with daily estimates can split at midnight.
     """
-    if interval_hours <= 0 or daily_et_mm <= 0:
+    if (
+        not math.isfinite(interval_hours)
+        or not math.isfinite(daily_et_mm)
+        or not math.isfinite(latitude)
+        or interval_hours <= 0
+        or daily_et_mm <= 0
+    ):
         return 0.0
-    day_of_year = end.date().timetuple().tm_yday
+    zone = end.tzinfo
+
+    def instant(value: datetime) -> datetime:
+        return value.astimezone(timezone.utc) if zone is not None else value
+
+    last = instant(end)
+    cursor = last - timedelta(hours=interval_hours)
+    total = 0.0
     phi = math.radians(max(-65.0, min(65.0, latitude)))
-    delta = 0.409 * math.sin(2 * math.pi * day_of_year / 365 - 1.39)
-    angle = math.acos(max(-1.0, min(1.0, -math.tan(phi) * math.tan(delta))))
-    daylight_hours = max(1.0, min(23.0, 24 * angle / math.pi))
-    sunrise = 12 - daylight_hours / 2
-    sunset = 12 + daylight_hours / 2
-    midpoint = end - timedelta(hours=interval_hours / 2)
-    local_hour = midpoint.hour + midpoint.minute / 60
-    is_daylight = sunrise <= local_hour < sunset
-    daily_share = 0.85 if is_daylight else 0.15
-    period_hours = daylight_hours if is_daylight else 24 - daylight_hours
-    return round(daily_et_mm * daily_share * interval_hours / period_hours, 4)
+    while cursor < last:
+        local = cursor.astimezone(zone) if zone is not None else cursor
+        day = local.date()
+        midnight = datetime.combine(day, time(), tzinfo=zone)
+        next_midnight = datetime.combine(day + timedelta(days=1), time(), tzinfo=zone)
+        day_of_year = day.timetuple().tm_yday
+        delta = 0.409 * math.sin(2 * math.pi * day_of_year / 365 - 1.39)
+        angle = math.acos(max(-1.0, min(1.0, -math.tan(phi) * math.tan(delta))))
+        daylight_hours = max(1.0, min(23.0, 24 * angle / math.pi))
+        noon = datetime.combine(day, time(12), tzinfo=zone)
+        sunrise = instant(noon - timedelta(hours=daylight_hours / 2))
+        sunset = instant(noon + timedelta(hours=daylight_hours / 2))
+        day_start, day_end = instant(midnight), instant(next_midnight)
+        edge = min(last, day_end)
+        daylight_seconds = (sunset - sunrise).total_seconds()
+        night_seconds = (day_end - day_start).total_seconds() - daylight_seconds
+        daylight_overlap = max(
+            0.0, (min(edge, sunset) - max(cursor, sunrise)).total_seconds()
+        )
+        night_overlap = (edge - cursor).total_seconds() - daylight_overlap
+        total += daily_et_mm * (
+            0.85 * daylight_overlap / daylight_seconds
+            + 0.15 * night_overlap / max(1.0, night_seconds)
+        )
+        cursor = edge
+    return round(total, 4)
 
 
 def update_soil_water_balance(

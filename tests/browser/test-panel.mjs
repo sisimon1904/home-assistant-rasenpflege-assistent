@@ -442,3 +442,20 @@ test("diagnostic hints identify the affected flow and wetness decisions",async (
   await f.page.getByText("100 min / 60 min",{exact:true}).waitFor();
   await f.close();
 });
+
+test("growth diagnostics explain the actual temperature and seasonal reason",async () => {
+  for (const language of ["de","en"]) {
+    const f=await fixture({language});
+    await f.page.evaluate(() => {
+      const entity=meta.lawns[0].entities.growth_status;
+      hass.states[entity].attributes={growth_temperature_used:7.7,growth_temperature_source:"soil",growth_history_days:5,growth_reason:"winter_slow_growth",growth_season:"winter",growth_temperature_7d:null};
+      panel.hass=hass;
+    });
+    await f.page.getByRole("button",{name:language === "de" ? "Diagnose" : "Diagnostics",exact:true}).click();
+    const card=f.page.locator(".card").filter({hasText:language === "de" ? "Wachstumsbewertung" : "Growth assessment"});
+    await card.waitFor();
+    assert.match(await card.innerText(),language === "de" ? /Langsames Wachstum bei mildem Winterwetter/ : /Slow growth under mild winter conditions/i);
+    assert.match(await card.innerText(),/7[.,]7/);
+    await f.close();
+  }
+});

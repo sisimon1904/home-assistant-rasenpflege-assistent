@@ -22,6 +22,74 @@ const WORDS = {
   en: {brand:"Lawn care",sub:"Your garden. Well cared for.",overview:"Overview",plan:"Care plan",mowing:"Mowing",water:"Irrigation",diagnostics:"Diagnostics",garden:"YOUR GARDEN",today:"Today at a glance",overviewSub:"The next right step – from your existing data.",live:"Live connected",offline:"Connection interrupted",next:"Next care action",growth:"Growth",soil:"Soil moisture",modeled:"Modeled value",quality:"Data quality",forecast:"Rain forecast",rain24:"Next 24 hours",rain72:"Next 72 hours",recorded:"Recorded irrigation",week:"This week",month:"This month",todayWater:"Today",mower:"Mowing recommendation",reason:"Reason",window:"Window",alternative:"Alternative window",duration:"Required duration",available:"Available duration",dew:"Dew check",last:"Last mowing",nextMow:"Next mowing",interval:"Mowing interval",minutes:"min",days:"days",fertilizer:"Fertilizing",dose:"Dose",total:"Total amount",npk:"NPK",priority:"Care priorities",outlook:"Outlook · 48 hours",earliest:"Not before",candidate:"Weather window to review",dependency:"Prerequisite",watering:"Watering recommendation",session:"Irrigation session",delivered:"Delivered",target:"Target",remaining:"Remaining",finish:"Estimated finish",automatic:"Automatic irrigation",enable:"Enable automatic irrigation",disable:"Disable automatic irrigation",start:"Start",stop:"Stop",pause2:"Hold for 2 h",pause24:"Hold for 24 h",resume:"Clear hold",recordMow:"Record mowing",recordFert:"Record fertilizing",recordWater:"Record watering",notConfigured:"No irrigation valve configured. Recommendations and manual records remain available.",readOnly:"View only. Controls require a Home Assistant administrator.",loading:"Loading lawns …",noLawns:"No lawn available",noLawnsText:"Check whether the integration is loaded and your user may read the lawn entities.",retry:"Try again",refresh:"Refresh lawns",done:"Action completed successfully.",busy:"Action in progress …",confirmStart:"Start watering this lawn now?",confirmEnable:"Enable automatic irrigation for this lawn?",confirmRecord:"Record this care task as completed?",failed:"Action failed",details:"All attributes",inputs:"Data sources",balance:"Soil water balance",evidence:"Measurement evidence",calibration:"Model calibration",gaps:"Historical data gaps",irrigationQuality:"Irrigation readiness",comparison:"Irrigation · target comparison",review:"Mowing window · review",weekly:"Weekly comparison",source:"Source",age:"Age",modelNote:"Soil moisture, dew and weather windows are estimates. Diagnostics explain the evidence.",history:"Soil moisture · 7 days",historyEmpty:"No recorded values for this period yet.",historyError:"Could not load history.",amount:"Amount",validAmount:"Enter a valid amount within the displayed range.",wetUntil:"Wet-grass hold until",version:"Version",unknown:"Unavailable",on:"Enabled",off:"Disabled",updated:"Last calculation",noSteps:"No additional steps available right now.",flow:"Flow",progress:"Progress",missingEntity:"Entity missing or disabled",recordNote:"Recording logs completed care; it does not start a mower.",historyNote:"Recorder samples; gaps are not connected.",status:"Status",refreshError:"Could not load lawns."}
 };
 
+// Growth explanations mirror the Home Assistant attribute translations.
+const GROWTH_LABELS = {
+  "de": {
+    "growth_temperature_source": {
+      "soil": "Bodentemperatur",
+      "outdoor_history": "Außentemperaturhistorie",
+      "outdoor_current": "Aktuelle Außentemperatur",
+      "unavailable": "Nicht verfügbar"
+    },
+    "growth_reason": {
+      "outdoor_temperature_unavailable": "Außentemperatur nicht verfügbar",
+      "frost": "Frost erkannt",
+      "winter_cold": "Kalte Winterbedingungen",
+      "cold_temperature": "Niedrige Temperatur",
+      "late_winter_awakening": "Erstes Erwachen bei anhaltender Wärme im Spätwinter",
+      "winter_slow_growth": "Langsames Wachstum bei mildem Winterwetter",
+      "autumn_cooling": "Herbstliche Abkühlung",
+      "dry_soil": "Trockener Boden",
+      "spring_gts_incomplete": "Unvollständige GTS-Historie",
+      "spring_gts_below_threshold": "GTS unter der Frühjahrsschwelle",
+      "spring_sustained_growth": "Nachhaltiges Frühjahrswachstum",
+      "sustained_warmth": "Anhaltende Wärme",
+      "spring_warmth_not_sustained": "Frühjahrswärme noch nicht anhaltend",
+      "recent_frost": "Kürzlich Frost",
+      "warmth_not_sustained": "Wärme noch nicht anhaltend",
+      "unavailable": "Nicht verfügbar"
+    },
+    "growth_season": {
+      "winter": "Winter",
+      "spring": "Frühling",
+      "summer": "Sommer",
+      "autumn": "Herbst"
+    }
+  },
+  "en": {
+    "growth_temperature_source": {
+      "soil": "Soil temperature",
+      "outdoor_history": "Outdoor temperature history",
+      "outdoor_current": "Current outdoor temperature",
+      "unavailable": "Unavailable"
+    },
+    "growth_reason": {
+      "outdoor_temperature_unavailable": "Outdoor temperature unavailable",
+      "frost": "Frost detected",
+      "winter_cold": "Cold winter conditions",
+      "cold_temperature": "Low temperature",
+      "late_winter_awakening": "Early awakening during sustained late-winter warmth",
+      "winter_slow_growth": "Slow growth under mild winter conditions",
+      "autumn_cooling": "Autumn cooling",
+      "dry_soil": "Dry soil",
+      "spring_gts_incomplete": "Incomplete GTS history",
+      "spring_gts_below_threshold": "GTS below spring threshold",
+      "spring_sustained_growth": "Sustained spring growth",
+      "sustained_warmth": "Sustained warmth",
+      "spring_warmth_not_sustained": "Spring warmth not yet sustained",
+      "recent_frost": "Recent frost",
+      "warmth_not_sustained": "Warmth not yet sustained",
+      "unavailable": "Unavailable"
+    },
+    "growth_season": {
+      "winter": "Winter",
+      "spring": "Spring",
+      "summer": "Summer",
+      "autumn": "Autumn"
+    }
+  }
+};
+
 // This helper handles all sensor-supplied text. Only STYLE is trusted HTML.
 function el(tag, cls, ...children) {
   const node = document.createElement(tag);
@@ -684,7 +752,17 @@ export class LawnCareDashboard extends HTMLElement {
       this.row(this.lang === "de" ? "Außentemperatur jetzt" : "Outdoor temperature now",this.num(live.air_temperature_c,"°C")),
       this.row(this.lang === "de" ? "Bodentemperatur jetzt" : "Soil temperature now",this.num(live.soil_temperature_c,"°C")),
       this.row(this.lang === "de" ? "Temperaturquelle jetzt" : "Temperature source now",live.temperature_source || "—"),this.detail(update));
-    const cards = [inputs,calculation,evidence,balance,mowing,this.inputProblems()];
+    const growth = this.attrs("growth_status"), labels = GROWTH_LABELS[this.lang];
+    const growthLabel = (key, value) => labels[key][value] || (value && !missing(value) ? String(value) : "—");
+    const growthEvidence = this.card(this.lang === "de" ? "Wachstumsbewertung" : "Growth assessment","mdi:sprout",
+      el("div","value compact",this.text("growth_status")),
+      this.row(this.lang === "de" ? "Verwendete Temperatur" : "Temperature used",this.num(growth.growth_temperature_used,"°C")),
+      this.row(this.t("source"),growthLabel("growth_temperature_source",growth.growth_temperature_source)),
+      this.row(this.lang === "de" ? "Gültige Temperaturtage" : "Valid temperature days",this.num(growth.growth_history_days)),
+      this.row(this.lang === "de" ? "Außenmittel · 7 Tage" : "Outdoor mean · 7 days",this.num(growth.growth_temperature_7d,"°C")),
+      this.row(this.lang === "de" ? "Saison" : "Season",growthLabel("growth_season",growth.growth_season)),
+      this.row(this.t("reason"),growthLabel("growth_reason",growth.growth_reason)));
+    const cards = [inputs,calculation,growthEvidence,evidence,balance,mowing,this.inputProblems()];
     if (this.lawn.irrigation_configured) cards.push(this.card(this.t("comparison"),"mdi:sprinkler",this.notes([...irrigation.automatic_blockers_text || [],irrigation.quantity_comparison?.reason_text,irrigation.water_balance?.reason_text,irrigation.water_balance?.delivery_quality_text,irrigation.quantity_comparison?.scope_text]),this.detail(irrigation)));
     return cards;
   }

@@ -70,6 +70,18 @@ def _window(
     )
 
 
+def _next_fertilizing_window(today: date) -> str:
+    """Return the current or next advertised seasonal window."""
+    for start_month, start_day, end_month, end_day in (
+        (3, 15, 4, 30),
+        (5, 15, 6, 30),
+        (9, 1, 10, 15),
+    ):
+        if today <= date(today.year, end_month, end_day):
+            return _window(today, start_month, start_day, end_month, end_day)
+    return _window(today, 3, 15, 4, 30)
+
+
 def fertilizing_recommendation(
     *,
     today: date,
@@ -81,12 +93,17 @@ def fertilizing_recommendation(
     gts_complete: bool = True,
     current_temperature: float | None = None,
     soil_temperature: float | None = None,
+    soil_moisture_percent: float | None = None,
 ) -> dict[str, Any]:
     """Return seasonal NPK type and product quantity recommendation.
 
     Use vegetation phase, season, temperature and time since the last
     application to choose a fertilizer recommendation. NPK and dose are
-    guidance values; area scales grams/m² into the total kilograms.
+    guidance values; area scales grams/m² into the total kilograms. When
+    growth evidence is supplied, require usable air temperature and modeled
+    root-zone water before recommending a dose. The water percentage is
+    plant-available capacity, so a high value is a precautionary signal and
+    does not establish physical waterlogging.
     """
     elapsed = days_since(last_fertilizing, today)
     month = today.month
@@ -116,14 +133,15 @@ def fertilizing_recommendation(
     }
 
     if frost or unsafe_growth:
+        status = "postpone_fertilizing_frost" if frost else "wait_for_growth"
         reasons.append("care_wait_frost" if frost else "wait_for_growth")
-        next_window = _window(today, 3, 15, 4, 30)
+        next_window = _next_fertilizing_window(today)
     elif month in (3, 4):
         npk = "20-5-8"
         next_window = _window(today, 3, 15, 4, 30)
         if today < date(today.year, 3, 15):
             reasons.append("outside_fertilizing_season")
-        elif not gts_complete:
+        elif not gts_complete or not math.isfinite(gts):
             status = "wait_for_growth"
             reasons.append("gts_incomplete")
         elif gts < 200:
@@ -140,7 +158,7 @@ def fertilizing_recommendation(
         next_window = _window(today, 5, 15, 6, 30)
         if today < date(today.year, 5, 15):
             reasons.append("outside_fertilizing_season")
-        elif not gts_complete:
+        elif not gts_complete or not math.isfinite(gts):
             status = "wait_for_growth"
             reasons.append("gts_incomplete")
         elif gts < 200:
@@ -154,13 +172,14 @@ def fertilizing_recommendation(
             status = "fertilizing_not_due_yet"
     elif month in (7, 8):
         npk = "15-5-15"
-        next_window = _window(today, 8, 15, 9, 30)
+        next_window = _next_fertilizing_window(today)
         status = "fertilize_only_if_needed"
         reasons.append("avoid_nitrogen_during_heat_or_drought")
     elif month in (9, 10):
         npk = "8-4-15"
         next_window = _window(today, 9, 1, 10, 15)
         if today > date(today.year, 10, 15):
+            next_window = _next_fertilizing_window(today)
             reasons.append("outside_fertilizing_season")
         elif elapsed is None or elapsed >= 42:
             due = True
@@ -170,8 +189,49 @@ def fertilizing_recommendation(
             status = "autumn_fertilizing_recorded"
     else:
         npk = "–"
-        next_window = _window(today, 3, 15, 4, 30)
+        next_window = _next_fertilizing_window(today)
         reasons.append("outside_fertilizing_season")
+
+    # Apply environmental checks only when a seasonal dose would otherwise
+    # be due. Legacy standalone calls without growth evidence remain usable.
+    if due:
+        temperature_unknown = current_temperature is None or not math.isfinite(
+            current_temperature
+        )
+        moisture_unknown = (
+            soil_moisture_percent is None
+            or not math.isfinite(soil_moisture_percent)
+            or not 0 <= soil_moisture_percent <= 100
+        )
+        if (
+            (
+                (
+                    growth is not None
+                    or current_temperature is not None
+                    or soil_temperature is not None
+                    or soil_moisture_percent is not None
+                )
+                and (temperature_unknown or moisture_unknown)
+            )
+            or (soil_temperature is not None and not math.isfinite(soil_temperature))
+            or not math.isfinite(area_m2)
+            or area_m2 <= 0
+        ):
+            due = False
+            status = "fertilizing_data_unavailable"
+            reasons.insert(0, "fertilizing_data_unavailable")
+        elif current_temperature is not None and current_temperature >= 28:
+            due = False
+            status = "postpone_fertilizing_heat"
+            reasons.insert(0, "postpone_fertilizing_above_28c")
+        elif soil_moisture_percent is not None and soil_moisture_percent >= 95:
+            due = False
+            status = "postpone_fertilizing_wet"
+            reasons.insert(0, "fertilizing_high_soil_water")
+        elif soil_moisture_percent is not None and soil_moisture_percent < 35:
+            due = False
+            status = "water_before_fertilizing"
+            reasons.insert(0, "avoid_fertilizing_dry_lawn")
 
     if elapsed is not None:
         reasons.append("last_fertilizing_known")

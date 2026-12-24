@@ -37,6 +37,7 @@ MODULE_TESTS = {
         "test_coordinator.py",
     ),
     "soil_model.py": (
+        "test_soil_contracts.py",
         "test_model_contract_regressions.py",
         "test_calculations.py",
         "test_release_3160_model.py",
@@ -57,6 +58,7 @@ MODULE_TESTS = {
         "test_coordinator.py",
     ),
     "care_rules.py": (
+        "test_care_safety_contracts.py",
         "test_model_contract_regressions.py",
         "test_calculations.py",
         "test_planning.py",
@@ -73,6 +75,18 @@ MODULE_TESTS = {
     "mowing_plan.py": ("test_mowing.py", "test_coordinator.py"),
     "mowing.py": ("test_mowing.py", "test_coordinator.py", "test_irrigation.py"),
     "planning.py": ("test_planning.py", "test_irrigation.py"),
+    "irrigation_diagnostics.py": (
+        "test_irrigation.py",
+        "test_planning.py",
+        "test_coordinator.py",
+        "test_diagnostics_contracts.py",
+    ),
+    "coordinator_diagnostics.py": (
+        "test_coordinator.py",
+        "test_release_390_diagnostics.py",
+        "test_dashboard.py",
+        "test_diagnostics_contracts.py",
+    ),
     "irrigation.py": ("test_irrigation.py", "test_planning.py", "test_coordinator.py"),
     "inputs.py": ("test_irrigation.py", "test_coordinator.py"),
     "storage.py": ("test_coordinator.py", "test_irrigation.py", "test_quality.py"),

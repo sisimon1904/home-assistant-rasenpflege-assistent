@@ -60,3 +60,14 @@ class TestCiPlan(unittest.TestCase):
         self.assertFalse(plan["full"])
         self.assertFalse(plan["browser"])
         self.assertEqual(plan["tests"], [])
+
+    def test_extracted_diagnostics_include_contract_consumers(self) -> None:
+        available = {
+            "tests/test_irrigation.py",
+            "tests/test_planning.py",
+            "tests/test_coordinator.py",
+            "tests/test_diagnostics_contracts.py",
+        }
+        plan = select_checks([ROOT + "irrigation_diagnostics.py"], "", available)
+        self.assertFalse(plan["full"])
+        self.assertEqual(set(plan["tests"]), available)

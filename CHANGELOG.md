@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.22.1
+
+### Seasonal Care and Model Reliability
+
+#### Fixed
+- Integrate estimated daily evapotranspiration across daylight, midnight and daylight-saving boundaries.
+- Apply fertilizer precautions for heat, frost, dry soil, high modeled soil water and missing inputs.
+- Explain the actual growth temperature, source, season and decision reason in the web dashboard.
+
+#### Changed
+- Separate read-only coordinator and irrigation diagnostics from state-changing control logic.
+- Document soil and care contracts and extend regression coverage for seasonal coefficients, restart calibration and safety boundaries.
+- Preserve existing entity IDs, configuration and stored data.
+
+#### Validation
+- Run the full Python and browser suites, type checks, formatting and Home Assistant/HACS validation for the version commit. Physical irrigation hardware requires a separate installation check.
+
 ## 3.22.0
 
 ### Seasonal Growth and Reliable Care Recommendations
